@@ -27,9 +27,10 @@ your favourite AI agent.
 
 ## Status
 
-**Version 1.1** (November 2026), in daily use by one household since late
-October 2026. Version 1.1 adds an **Out of town** marker for events away from
-home, with an earlier reminder for them.
+**Version 1.2** (December 2026), in daily use by one household since late
+October 2026. Version 1.2 adds an optional **weather line** on the shelf, with
+a tap-open forecast panel and weather alerts. Version 1.1 added an **Out of
+town** marker for events away from home, with an earlier reminder for them.
 
 - **Editor:** events with one or more people, a category and an optional
   location; repeating events with single dates skipped or changed, or changed
@@ -39,6 +40,8 @@ home, with an earlier reminder for them.
 - **Shelf display:** Today, Coming up (with a See all panel reaching up to 12
   months ahead), reminder banners, "I did it" with Undo, add, move and delete
   on the touch screen, an "Out of town" tag on events away from home, an
+  optional weather line and forecast panel (current reading from a local
+  weather station, forecast from the National Weather Service), an
   offline copy with a clear stale indicator, night
   mode with the screen fully off, and a health button with Restart and Shut
   down.

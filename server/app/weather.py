@@ -473,7 +473,10 @@ class Weather:
             pop = _pop(p)
             if pop is not None and (best is None or pop > best):
                 best, best_at = pop, max(st, now)
-        rain = None if best is None else {"pct": best, "at": _hour_label(best_at) if best and best > 0 else None}
+        rain = None
+        if best is not None:
+            pct = int(best / 10 + 0.5) * 10       # nearest 10%, as NWS words it (Dan, 2026-12-09)
+            rain = {"pct": pct, "at": _hour_label(best_at) if pct > 0 else None}
 
         temp = period.get("temperature")
         day = bool(period.get("isDaytime"))
@@ -487,7 +490,7 @@ class Weather:
             "text": _trim(period.get("detailedForecast")),
             "temp_label": "High" if day else "Low",
             "temp_f": int(temp) if isinstance(temp, (int, float)) else None,
-            "rain": rain,                                      # highest chance in the next 6 hours, and when
+            "rain": rain,                                      # highest chance in the next 6 hours (nearest 10%), and when
             "wind": _trim(wind, 40) or None,
             "gusts": _gusts(period),
             "updated": _local_text(updated),

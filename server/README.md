@@ -313,7 +313,7 @@ pulls a finished image (`pull_policy: always`).
 - **API (additive):** each event in `/api/v1/display` and
   `/api/v1/display/days` gains `out_of_town` (true/false).
 
-## Weather (v1.2, server side)
+## Weather (v1.2)
 
 Off unless configured: with none of the three weather variables set,
 `/api/v1/display` carries `"weather": {"enabled": false}`.
@@ -343,6 +343,16 @@ Off unless configured: with none of the three weather variables set,
   6 hours and when, wind and gusts, and when NWS updated it.
 - Times are local (`YYYY-MM-DDTHH:MM`) with ready-made labels ("1:59 PM"), so
   the display can apply the same age rules to its saved copy.
+- **On the shelf (v1.2.0):** a line at the bottom of Today (alert dot and
+  word, icon, temperature, sky word, feels-like, "Forecast ›"); when it is too
+  long, feels-like goes first, then the sky word. Tapping it opens the weather
+  panel: an alert on top if there is one, the reading, "No weather alerts
+  right now" or "Couldn't check for weather alerts", NWS's forecast for the
+  current period with high or low, rain in the next 6 hours and wind. The
+  page applies the age rules to its saved copy as well, counting from when it
+  last heard from the server: alerts become unknown after 5 minutes, the
+  reading stops being current 15 minutes after it was measured, and the
+  forecast is hidden after 6 hours.
 - **Checking it:** `GET /api/v1/weather` returns the same field plus
   `diagnostics`: which variables are set (never their values), when each
   source last answered, and the last error ("timed out", "HTTP 503").

@@ -13,6 +13,13 @@
  * up scrolls and returns to the top by itself. Changes need the server: when
  * the schedule isn't current they're refused plainly, never queued.
  *
+ * v1.2 (D73-D78): a weather line at the bottom of Today, and a weather panel
+ * when it is tapped. The server fetches the weather; this page only shows it,
+ * and applies the same age rules to its saved copy: a reading over 15 minutes
+ * old is "not current" (no temperature), alerts not heard about for 5 minutes
+ * are unknown (a grey "?", never a missing dot read as all clear), and a
+ * forecast over 6 hours old is hidden.
+ *
  * Test clock: /display?now=2026-11-02T08:05 runs the page as if it were that
  * time (it keeps ticking from there). /display?kiosk=1 hides the mouse pointer.
  * Plain JavaScript, no build step, no internet.
@@ -209,7 +216,18 @@
     old: ["M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18", "M12 7v5l3 2"],
     down: ["M12 5v14", "M6 13l6 6 6-6"],
     restart: ["M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7"],
-    power: ["M12 3v9", "M6.3 7.5a8 8 0 1 0 11.4 0"]
+    power: ["M12 3v9", "M6.3 7.5a8 8 0 1 0 11.4 0"],
+    // v1.2: weather (the server names one of these in weather.now.icon).
+    "wx-sun": ["M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8", "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"],
+    "wx-moon": ["M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"],
+    "wx-partly": ["M8 3v1.5M3.5 7.5H2M4.8 4.3l1 1M12.2 4.3l-1 1", "M5.6 10.4a3.5 3.5 0 1 1 6.3-2.6",
+                  "M17.5 19H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 12.5a3.3 3.3 0 0 1-1.5 6.5z"],
+    "wx-cloud": ["M17.5 19H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 12.5a3.3 3.3 0 0 1-1.5 6.5z"],
+    "wx-rain": ["M17.5 14H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 7.5a3.3 3.3 0 0 1-1.5 6.5z", "M9 17l-1 3M13 17l-1 3M17 17l-1 3"],
+    "wx-storm": ["M17.5 14H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 7.5a3.3 3.3 0 0 1-1.5 6.5z", "M13 14l-2.5 4h3L11 22"],
+    "wx-snow": ["M17.5 14H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 7.5a3.3 3.3 0 0 1-1.5 6.5z", "M9 18h.01M13 18h.01M17 18h.01M11 21h.01M15 21h.01"],
+    "wx-fog": ["M4 9h16", "M6 13h12", "M4 17h16"],
+    "wx-check": ["M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18", "M8 12.5l2.7 2.7L16 9.5"]
   };
 
   function icon(name) {
@@ -360,6 +378,8 @@
     }
 
     drawReminders(n);
+    drawWeather(n);
+    if (ui && ui.mode === "weather") drawSheet();
     drawToday(n, today, list, current, b);
     drawComing(n, list, c);
 
@@ -704,7 +724,8 @@
     sh.textContent = "";
     if (!ui) { sh.hidden = true; return; }
     var card = ({ details: drawDetails, delete: drawDelete, move: drawMove, add1: drawAddWhat, add2: drawAddWhen,
-                  health: drawHealth, restart: drawDeviceConfirm, shutdown: drawDeviceConfirm })[ui.mode]();
+                  health: drawHealth, restart: drawDeviceConfirm, shutdown: drawDeviceConfirm,
+                  weather: drawWeatherPanel })[ui.mode]();
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     sh.appendChild(card);
@@ -714,6 +735,195 @@
   // Tapping the dimmed area around a panel closes it (except mid-way through Add).
   function onOverlayTap(e) {
     if (e.target === $("sheet") && ui && ui.mode !== "add1" && ui.mode !== "add2" && !ui.busy) closeSheet();
+  }
+
+  // ------------------------------------------------------------ weather (v1.2)
+
+  var WX_ALERTS_FRESH_MS = 5 * 60 * 1000;   // alerts not heard about for this long are unknown (D74)
+
+  function wx() {
+    var w = data && data.weather;
+    return w && w.enabled && w.ready ? w : null;
+  }
+
+  function wxRule(w, key, fallback) { return (w.rules && w.rules[key]) || fallback; }
+
+  // Minutes since the payload arrived, on this page's clock (works from the saved copy too).
+  function sinceArrivalMs(n) { return lastOk === null ? Infinity : n.getTime() - lastOk; }
+
+  // Is the reading current now? The server's own judgement when the payload was made,
+  // plus the time it has sat here since (D75).
+  function wxReadingCurrent(w, n) {
+    var r = w.now;
+    if (!r || !r.available || !r.current || !r.measured || !w.generated) return false;
+    var ageAtArrival = parseLocal(w.generated).getTime() - parseLocal(r.measured).getTime();
+    return ageAtArrival + sinceArrivalMs(n) <= wxRule(w, "current_minutes", 15) * 60000;
+  }
+
+  function wxAlertsKnown(w, n) {
+    return w.alerts && w.alerts.status === "ok" && sinceArrivalMs(n) <= WX_ALERTS_FRESH_MS;
+  }
+
+  function wxForecastShown(w, n) {
+    return w.forecast && w.forecast.available && sinceArrivalMs(n) <= wxRule(w, "forecast_max_hours", 6) * 3600000;
+  }
+
+  function wxIcon(name, dim) {
+    var key = "wx-" + (name || "cloud");
+    var i = icon(ICONS[key] ? key : "wx-cloud");
+    if (dim) i.setAttribute("class", "dim");
+    return i;
+  }
+
+  function wxAlertPill(color, word) {
+    var p = el("span", "wx-pill " + color);
+    p.appendChild(el("span", "d"));
+    p.appendChild(document.createTextNode(word));
+    return p;
+  }
+
+  function wxUnknown() {
+    var u = el("span", "wx-unk");
+    u.appendChild(el("span", "q", "?"));
+    u.appendChild(document.createTextNode("Can't check alerts"));
+    return u;
+  }
+
+  function drawWeather(n) {
+    var line = $("wx-line");
+    var w = wx();
+    line.textContent = "";
+    if (!w) { line.hidden = true; return; }
+    line.hidden = false;
+    var known = wxAlertsKnown(w, n);
+    var cur = wxReadingCurrent(w, n);
+    if (known && w.alerts.dot) line.appendChild(wxAlertPill(w.alerts.dot, w.alerts.word));
+    var feels = null, word = null;
+    if (cur) {
+      line.appendChild(wxIcon(w.now.icon));
+      line.appendChild(el("span", "temp", w.now.temp_f + "°"));
+      if (w.now.word) word = line.appendChild(el("span", "word", w.now.word));
+      if (w.now.feels_f !== null && w.now.feels_f !== undefined) feels = line.appendChild(el("span", "feels", "feels like " + w.now.feels_f + "°"));
+    } else {
+      line.appendChild(wxIcon("cloud", true));
+      line.appendChild(el("span", "word off", "Weather not current"));
+    }
+    if (!known) line.appendChild(wxUnknown());
+    var go = el("span", "go", "Forecast");
+    go.appendChild(icon("right"));
+    line.appendChild(go);
+    var label = (known && w.alerts.dot ? "Weather " + w.alerts.word.toLowerCase() : "Weather") + ": open the forecast";
+    line.setAttribute("aria-label", label);
+    // Too long for one line: feels-like goes first, then the sky word (D78).
+    if (feels && line.scrollWidth > line.clientWidth + 1) line.removeChild(feels);
+    if (word && line.scrollWidth > line.clientWidth + 1) line.removeChild(word);
+  }
+
+  // "This Afternoon" -> "This afternoon"; day names keep their capital.
+  function periodName(name) {
+    return String(name || "").split(" ").map(function (word, i) {
+      if (i === 0 || DAYS.indexOf(word) >= 0) return word;
+      return word.toLowerCase();
+    }).join(" ");
+  }
+
+  function wxNowBlock(w, n) {
+    var cur = wxReadingCurrent(w, n), r = w.now || {};
+    var box = el("div", "wxp-now" + (cur ? "" : " off"));
+    box.appendChild(wxIcon(cur ? r.icon : "cloud", !cur));
+    var words = el("div");
+    if (cur) {
+      words.appendChild(el("div", "t", r.temp_f + "°" + (r.word ? " · " + r.word : "")));
+      var sub = (r.feels_f !== null && r.feels_f !== undefined ? "Feels like " + r.feels_f + "° · " : "") + "measured " + r.measured_label;
+      words.appendChild(el("div", "s", sub.charAt(0).toUpperCase() + sub.slice(1)));
+    } else {
+      words.appendChild(el("div", "t", "Weather not current"));
+      words.appendChild(el("div", "s", r.available ? "Last reading: " + r.temp_f + "° at " + r.measured_label
+                                                   : "No reading received yet"));
+    }
+    box.appendChild(words);
+    return box;
+  }
+
+  function wxAlertBox(a) {
+    var box = el("div", "wxp-alert " + a.color);
+    var head = el("div", "h");
+    head.appendChild(wxAlertPill(a.color, a.word));
+    head.appendChild(el("span", "ev", a.event));
+    box.appendChild(head);
+    if (a.until_label) box.appendChild(el("div", "l", "Until " + a.until_label));
+    var said = [a.what, a.instruction].filter(function (x) { return x; }).join(" ");
+    if (said) box.appendChild(el("div", "l txt", said));
+    return box;
+  }
+
+  function wxTile(label, value, sub) {
+    var t = el("div", "wxp-tile");
+    t.appendChild(el("div", "k", label));
+    t.appendChild(el("div", "v", value));
+    if (sub) t.appendChild(el("div", "s", sub));
+    return t;
+  }
+
+  function drawWeatherPanel() {
+    var n = now(), w = wx();
+    var card = el("div", "sheet narrow wxp");
+    var head = el("div", "wxp-head");
+    head.appendChild(el("h3", null, "Weather"));
+    head.appendChild(b("Close", "b w primary", closeSheet, { always: true }));
+    card.appendChild(head);
+    if (!w) {
+      card.appendChild(el("div", "say", "Weather isn't available right now."));
+      return card;
+    }
+    var known = wxAlertsKnown(w, n);
+    var items = known ? (w.alerts.items || []) : [];
+    // An alert goes first (D78, screen 5); otherwise the reading, then the alert status.
+    if (items.length) {
+      card.appendChild(wxAlertBox(items[0]));
+      if (items.length > 1) {
+        card.appendChild(el("div", "wxp-more", "Also: " + items.slice(1).map(function (a) {
+          return a.event + (a.until_label ? " until " + a.until_label : "");
+        }).join("; ")));
+      }
+      card.appendChild(wxNowBlock(w, n));
+    } else {
+      card.appendChild(wxNowBlock(w, n));
+      if (known) {
+        var ok = el("div", "wxp-none");
+        ok.appendChild(icon("wx-check"));
+        ok.appendChild(document.createTextNode("No weather alerts right now"));
+        card.appendChild(ok);
+      } else {
+        var unk = el("div", "wxp-unk");
+        var uh = el("div", "h");
+        uh.appendChild(el("span", "q", "?"));
+        uh.appendChild(document.createTextNode("Couldn't check for weather alerts"));
+        unk.appendChild(uh);
+        unk.appendChild(el("div", "l", "The bedside weather alarm and your phone still give warnings."));
+        card.appendChild(unk);
+      }
+    }
+    var f = w.forecast || {};
+    if (wxForecastShown(w, n)) {
+      var fc = el("div", "wxp-fc");
+      fc.appendChild(el("div", "p", periodName(f.period)));
+      if (f.text) fc.appendChild(el("div", "x", f.text));
+      card.appendChild(fc);
+      var tiles = el("div", "wxp-tiles");
+      tiles.appendChild(wxTile(f.temp_label || "High", f.temp_f !== null && f.temp_f !== undefined ? f.temp_f + "°" : "–"));
+      var rain = f.rain;
+      tiles.appendChild(wxTile("Rain, next 6 hours", rain ? rain.pct + "%" : "–", rain && rain.at ? "around " + rain.at : ""));
+      tiles.appendChild(wxTile("Wind", f.wind || "–", f.gusts ? "gusts to " + f.gusts : ""));
+      card.appendChild(tiles);
+      card.appendChild(el("div", "wxp-foot", "Forecast from the National Weather Service, updated " + f.updated_label));
+    } else {
+      card.appendChild(el("div", "wxp-nofc", "Forecast not available right now."));
+      if (f.last_updated) {
+        card.appendChild(el("div", "wxp-foot", "Last forecast: " + clock(parseLocal(f.last_updated)) + ", too old to show"));
+      }
+    }
+    return card;
   }
 
   // ------------------------------------------------------------ details
@@ -1557,6 +1767,7 @@
   $("sheet").addEventListener("click", onOverlayTap);
   $("add-btn").addEventListener("click", openAdd);
   $("health-btn").addEventListener("click", function () { openSheet({ mode: "health" }); });
+  $("wx-line").addEventListener("click", function () { openSheet({ mode: "weather" }); });
   $("coming-h").addEventListener("click", openAll);
   $("allup").addEventListener("click", function (e) { if (e.target === $("allup")) closeAll(); });
   $("top-btn").addEventListener("click", function () { $("coming").scrollTop = 0; updateComingMore(); });

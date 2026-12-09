@@ -182,6 +182,16 @@ class NormalTests(unittest.TestCase):
         self.assertEqual(s["now"]["icon"], "moon")
         self.assertEqual((s["forecast"]["period"], s["forecast"]["temp_label"]), ("Tonight", "Low"))
 
+    def test_rain_rounded_to_nearest_10(self):
+        self.net.set(HR_URL, hourly(pops=(5, 17, 12, 0, 0, 0)))
+        self.w.refresh_due()
+        self.assertEqual(self.w.snapshot()["forecast"]["rain"], {"pct": 20, "at": "3 PM"})
+
+    def test_tiny_rain_chance_rounds_to_zero(self):
+        self.net.set(HR_URL, hourly(pops=(4, 3, 0, 0, 0, 0)))
+        self.w.refresh_due()
+        self.assertEqual(self.w.snapshot()["forecast"]["rain"], {"pct": 0, "at": None})
+
     def test_gusts_from_text(self):
         fc = forecast()
         fc["properties"]["periods"][0]["detailedForecast"] = "Storms. West wind 10 to 15 mph, with gusts as high as 35 mph."
@@ -340,6 +350,40 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(body["ok"])
         self.assertTrue(body["diagnostics"]["sentinel_configured"])
         self.assertEqual(self.client.get("/api/v2/weather").status_code, 404)
+
+
+class DisplayPageTests(unittest.TestCase):
+    """The shelf page's weather pieces (v1.2.0). The look was checked in a browser against the mockup."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.client = TestClient(create_app(os.path.join(self.tmp.name, "calendar.db")))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_line_is_in_the_today_panel(self):
+        html = self.client.get("/display").text
+        self.assertIn('id="wx-line"', html)
+        self.assertLess(html.index('id="today"'), html.index('id="wx-line"'))
+        self.assertLess(html.index('id="wx-line"'), html.index('class="panel coming"'))
+
+    def test_page_applies_the_age_rules(self):
+        js = self.client.get("/static/display.js").text
+        for piece in ("function drawWeather(", "function drawWeatherPanel(", "WX_ALERTS_FRESH_MS = 5 * 60 * 1000",
+                      '"current_minutes", 15', '"forecast_max_hours", 6', "Can't check alerts",
+                      "Couldn't check for weather alerts", "The bedside weather alarm and your phone still give warnings.",
+                      "No weather alerts right now", "Weather not current", 'mode: "weather"'):
+            self.assertIn(piece, js)
+        # Weather is drawn before Today, so Today measures the space that is left.
+        self.assertLess(js.index("drawWeather(n);"), js.index("drawToday(n, today, list, current, b);"))
+
+    def test_alert_colours_come_with_words(self):
+        css = self.client.get("/static/display.css").text
+        self.assertIn(".wx-pill.red", css)
+        self.assertIn(".wx-pill.amber", css)
+        js = self.client.get("/static/display.js").text
+        self.assertIn("wxAlertPill(w.alerts.dot, w.alerts.word)", js)
 
 
 if __name__ == "__main__":

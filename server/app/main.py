@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import db, display, google_links, health, holidays, ical_import, importer, recurrence, store, timeutil, weather
 
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.2.0"
 BASE_DIR = Path(__file__).parent
 
 
