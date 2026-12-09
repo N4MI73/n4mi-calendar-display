@@ -31,5 +31,12 @@ services:
     environment:
       - TZ=America/New_York
       - CAL_SOURCE_1_URL
+      # Weather (v1.2): set the values only in Portainer, never here.
+      #   CAL_WEATHER_SENTINEL_URL  Weather Sentinel's address, e.g. http://<nas-ip>:8085
+      #   CAL_WEATHER_LATLON        home latitude,longitude (rounded to 2 decimals by the app)
+      #   CAL_NWS_CONTACT           contact email the National Weather Service asks for
+      - CAL_WEATHER_SENTINEL_URL
+      - CAL_WEATHER_LATLON
+      - CAL_NWS_CONTACT
     volumes:
       - /srv/docker/n4mi-calendar-display/data:/data

@@ -25,9 +25,9 @@ from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 from fastapi.templating import Jinja2Templates
 
-from . import db, display, google_links, health, holidays, ical_import, importer, recurrence, store, timeutil
+from . import db, display, google_links, health, holidays, ical_import, importer, recurrence, store, timeutil, weather
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 BASE_DIR = Path(__file__).parent
 
 
@@ -100,6 +100,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     app = FastAPI(title="N4MI Calendar Display", version=APP_VERSION, docs_url=None, redoc_url=None)
     app.state.db_path = db_path
+    app.state.weather = weather.Weather(weather.settings_from_env())   # v1.2 (D73-D77); off unless configured
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -190,7 +191,20 @@ def create_app(db_path: str | None = None) -> FastAPI:
         finally:
             c.close()
         data["app_version"] = APP_VERSION
+        w = app.state.weather
+        w.maybe_refresh()                # background fetch when due; never delays this answer
+        data["weather"] = w.snapshot()   # v1.2: additive field
         return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/v{version:int}/weather")
+    def api_weather(version: int):
+        """The display's weather field plus what is configured and how the last fetches went (v1.2)."""
+        if version != display.API_VERSION:
+            return _unsupported(version)
+        w = app.state.weather
+        w.maybe_refresh()
+        return JSONResponse({"ok": True, "api": display.API_VERSION, "weather": w.snapshot(),
+                             "diagnostics": w.diagnostics()}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v{version:int}/display/days")
     def api_display_days(version: int, request: Request, now: str | None = None):

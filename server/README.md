@@ -26,6 +26,9 @@ The shelf display can add, move and delete events.
 | `TZ` | `America/New_York` | Household time zone. All times are stored as local wall-clock times in this zone. |
 | `CAL_DB_PATH` | `/data/calendar.db` | Where the database lives inside the container. |
 | `CAL_SOURCE_1_URL` | (none) | The Google calendar's **private iCal address**. A credential: set it in Portainer only, never in this repository. `CAL_SOURCE_2_URL` … `_5_` add more calendars (add a matching line to the compose file). |
+| `CAL_WEATHER_SENTINEL_URL` | (none) | Weather (v1.2): the address of a Weather Sentinel server, e.g. `http://<nas-ip>:8085`. Source of the current reading and of the NWS alerts. |
+| `CAL_WEATHER_LATLON` | (none) | Weather (v1.2): home latitude and longitude, `39.74,-97.09` style, for the NWS forecast. Rounded to 2 decimals by the app. Set it in Portainer, not here. |
+| `CAL_NWS_CONTACT` | (none) | Weather (v1.2): a contact email the National Weather Service asks every program to send. Without it there is no forecast. |
 
 ### How an update reaches the server
 
@@ -309,6 +312,40 @@ pulls a finished image (`pull_policy: always`).
   Augusta (the builder's household); edit it in Settings.
 - **API (additive):** each event in `/api/v1/display` and
   `/api/v1/display/days` gains `out_of_town` (true/false).
+
+## Weather (v1.2, server side)
+
+Off unless configured: with none of the three weather variables set,
+`/api/v1/display` carries `"weather": {"enabled": false}`.
+
+- **Sources.** The current reading (temperature, feels-like, measured rain)
+  and the NWS alerts come from Weather Sentinel's `GET /api/conditions`, which
+  already tracks the county's alerts. The NWS API (`api.weather.gov`) supplies
+  only the forecast and the sky word ("Partly cloudy"). The server fetches both
+  in a background thread, started by a display request when data is due
+  (Weather Sentinel every minute; the NWS every 30 minutes, 5 after a
+  failure), so a slow source never delays the display. The Pi never fetches
+  weather itself.
+- **Age rules.** A reading more than 15 minutes old is not current
+  (`now.current: false`): the display shows no temperature. Alerts are
+  `"status": "unknown"`, never "none", when Weather Sentinel hasn't answered
+  for 5 minutes, when its NWS check is failing, or while it runs a test
+  simulation (simulated alerts are never shown). A forecast more than 6 hours
+  old is not shown (`forecast.available: false`).
+- **The line.** `now.temp_f`; `now.feels_f` only when it differs by 3° or
+  more; `now.word`, which becomes "Raining (light/moderate/heavy)" when the
+  Tempest measures rain; `now.icon` (sun, moon, partly, cloud, rain, storm,
+  snow, fog); `alerts.dot` (`red` for warnings, `amber` for watches and
+  advisories, none for informational statements) with `alerts.word`.
+- **The panel.** `alerts.items[]` (event, `until_label`, `what`,
+  `instruction`), and `forecast`: NWS's period name ("This Afternoon",
+  "Tonight"), its text, the high or low, the highest chance of rain in the next
+  6 hours and when, wind and gusts, and when NWS updated it.
+- Times are local (`YYYY-MM-DDTHH:MM`) with ready-made labels ("1:59 PM"), so
+  the display can apply the same age rules to its saved copy.
+- **Checking it:** `GET /api/v1/weather` returns the same field plus
+  `diagnostics`: which variables are set (never their values), when each
+  source last answered, and the last error ("timed out", "HTTP 503").
 
 ## Quick titles and Recently deleted (editor)
 
