@@ -153,6 +153,10 @@ pulls a finished image (`pull_policy: always`).
   reminders showing now; the display settings. Repeating events are already
   expanded. Fields are only ever added. An unsupported version
   (`/api/v2/...`) answers 404 with `"error": "unsupported_api_version"`.
+  **Other read-only clients** (v1.2.1; the N4MI Pocket Console) add
+  `?client=<name>`: same answer, but the request doesn't count as the shelf
+  for the Health page's "Schedule updated N minutes ago", so another reader
+  can't hide a frozen shelf. Only the shelf itself calls without it.
 - `POST /api/v1/reminders/{id}/done` and `/undo` — "I did it" and Undo from
   the display. 409 when there is nothing to tick or undo.
 - Phase 4 additions (fields only added): each event carries `notes`,

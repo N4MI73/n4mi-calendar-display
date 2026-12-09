@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import db, display, google_links, health, holidays, ical_import, importer, recurrence, store, timeutil, weather
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 BASE_DIR = Path(__file__).parent
 
 
@@ -175,7 +175,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
         return templates.TemplateResponse(request, "display.html", {"api_version": display.API_VERSION})
 
     @app.get("/api/v{version:int}/display")
-    def api_display(version: int, now: str | None = None):
+    def api_display(version: int, now: str | None = None, client: str | None = None):
+        """The shelf's schedule. Another reader (v1.2.1: the Pocket Console) passes ?client=<name>:
+        it gets the same answer, but doesn't count as the shelf on the Health page."""
         if version != display.API_VERSION:
             return _unsupported(version)
         moment = _moment(now)
@@ -185,7 +187,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         try:
             data = display.build(c, moment)
             real = _now_seconds()
-            if now is None:              # the real display, not a test clock
+            if now is None and not client:   # the real shelf: not a test clock, not another client
                 health.mark_display_seen(c, real)
             data["health"] = _health_for_display(health.evaluate(c, real, APP_VERSION))
         finally:
