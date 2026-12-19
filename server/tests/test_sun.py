@@ -139,8 +139,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(days), 5)
         self.assertTrue(all(d["sun"] for d in days))
 
-    def test_version(self):
-        self.assertEqual(self.client.get("/api/status").json()["version"], "1.3.0")
+    def test_version_has_sun_times(self):
+        version = tuple(int(x) for x in self.client.get("/api/status").json()["version"].split("."))
+        self.assertGreaterEqual(version, (1, 3, 0))
 
 
 class PageTests(unittest.TestCase):

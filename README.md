@@ -27,10 +27,11 @@ your favourite AI agent.
 
 ## Status
 
-**Version 1.3** (December 2026), in daily use by one household since late
-October 2026. Version 1.3 fills a quiet day's empty Today panel with a larger
-**weather card** and the day's **sunrise and sunset**, and the forecast panel
-shows the next sunrise or sunset. Version 1.2 added an optional **weather
+**Version 1.4** (December 2026), in daily use by one household since late
+October 2026. Version 1.4 adds **weather symbols** (Rain, Cold, Hot, Windy) to
+the quiet-day weather card and the forecast panel. Version 1.3 filled a quiet
+day's empty Today panel with a larger **weather card** and the day's **sunrise
+and sunset**, and the forecast panel shows the next sunrise or sunset. Version 1.2 added an optional **weather
 line** on the shelf, with a tap-open forecast panel and weather alerts.
 Version 1.1 added an **Out of
 town** marker for events away from home, with an earlier reminder for them.
@@ -45,7 +46,8 @@ town** marker for events away from home, with an earlier reminder for them.
   on the touch screen, an "Out of town" tag on events away from home, an
   optional weather line and forecast panel (current reading from a local
   weather station, forecast from the National Weather Service), a larger
-  weather card with sunrise and sunset on a day with nothing scheduled, an
+  weather card with sunrise and sunset and simple weather symbols on a day
+  with nothing scheduled, an
   offline copy with a clear stale indicator, night
   mode with the screen fully off, and a health button with Restart and Shut
   down.

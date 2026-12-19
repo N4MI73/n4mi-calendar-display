@@ -3,7 +3,7 @@
    the screen size (16px at 1280×800), so the layout scales with the screen.
    Approved mockups: Calendar Display Mockup, "Phase 3 · 1280 × 800" (D42) and
    "Phase 4 · actions" (D48) and "Phase 6 · health" (D61, D65), "v1.2 · Weather" (D78)
-   and "v1.3 · Quiet-day weather" (CAL-018). */
+   and "v1.3 · Quiet-day weather" (CAL-018), "v1.4 · Weather symbols" (CAL-017). */
 
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: normal; font-display: block;
   src: url("/static/fonts/AtkinsonHyperlegible-Regular.woff2") format("woff2"); }
@@ -453,6 +453,8 @@ html.kiosk, html.kiosk * { cursor: none !important; }
 .wxc .wx-unk { font-size: 1.375rem; gap: 0.75rem; }
 .wxc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.875rem; }
 .wxc-tiles .wxp-tile { background: #232936; padding: 0.875rem 1rem; }
+/* A wind range ("SW 15 to 22 mph") wraps in the card's narrower tiles rather than being cut off. */
+.wxc-tiles .wxp-tile .v { white-space: normal; line-height: 1.15; }
 .wxc-sun { display: flex; align-items: center; gap: 1.75rem; padding-top: 1rem; border-top: 2px solid var(--button-2);
   font-size: 1.375rem; white-space: nowrap; }
 .sun { display: inline-flex; align-items: center; gap: 0.625rem; }
@@ -470,3 +472,11 @@ html.kiosk, html.kiosk * { cursor: none !important; }
 .wxc.compact .wxc-sun { padding-top: 0.75rem; }
 /* The weather panel's one line for the next sunrise or sunset (v1.3, Dan's option). */
 .wxp-sun { display: flex; align-items: center; padding: 0.75rem 1.125rem; border-radius: 0.75rem; background: #1E232D; font-size: 1.375rem; }
+
+/* Weather symbols (v1.4, CAL-017): grey, square-cornered chips, an icon and a word, no colour,
+   so "be prepared" never looks like an alert (round, coloured) or the Out of town tag (outlined). */
+.wxs { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.wxs-chip { display: inline-flex; align-items: center; gap: 0.625rem; height: 2.75rem; padding: 0 1rem 0 0.75rem;
+  border-radius: 0.625rem; background: var(--button-2); font-size: 1.375rem; font-weight: 700; color: var(--text); }
+.wxs-chip svg { width: 1.625rem; height: 1.625rem; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }

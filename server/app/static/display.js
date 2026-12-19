@@ -230,7 +230,12 @@
     "wx-check": ["M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18", "M8 12.5l2.7 2.7L16 9.5"],
     // v1.3: sunrise and sunset.
     sunrise: ["M12 2v8", "M4.9 10.9l1.4 1.4", "M2 18h2", "M20 18h2", "M19.1 10.9l-1.4 1.4", "M22 22H2", "M8 6l4-4 4 4", "M16 18a4 4 0 0 0-8 0"],
-    sunset: ["M12 10V2", "M4.9 10.9l1.4 1.4", "M2 18h2", "M20 18h2", "M19.1 10.9l-1.4 1.4", "M22 22H2", "M16 6l-4 4-4-4", "M16 18a4 4 0 0 0-8 0"]
+    sunset: ["M12 10V2", "M4.9 10.9l1.4 1.4", "M2 18h2", "M20 18h2", "M19.1 10.9l-1.4 1.4", "M22 22H2", "M16 6l-4 4-4-4", "M16 18a4 4 0 0 0-8 0"],
+    // v1.4: weather symbols (always with their word).
+    "sym-rain": ["M22 12a10 10 0 0 0-20 0z", "M12 12v8a2 2 0 0 0 4 0", "M12 2v1"],
+    "sym-cold": ["M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z", "M19.5 3v7", "M16.5 4.7l6 3.6", "M16.5 8.3l6-3.6"],
+    "sym-hot": ["M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z", "M18.5 4.5l1.5-1.5", "M19 8.5h2.5", "M18.5 12.5l1.5 1.5"],
+    "sym-windy": ["M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2", "M9.6 4.6A2 2 0 1 1 11 8H2", "M12.6 19.4A2 2 0 1 0 14 16H2"]
   };
 
   function icon(name) {
@@ -864,6 +869,30 @@
     return s;
   }
 
+  // Weather symbols (v1.4, CAL-017; approved mockup "v1.4 · Weather symbols"): a reminder to
+  // dress for it or take an umbrella, and to look at the forecast. A reading's symbols show only
+  // while it is current, a forecast's only while it is shown, so nothing old drives them.
+  var SYMBOLS = [["rain", "Rain"], ["cold", "Cold"], ["hot", "Hot"], ["windy", "Windy"]];
+
+  function wxSymbols(w, n) {
+    var r = (wxReadingCurrent(w, n) && w.now && w.now.symbols) || {};
+    var f = (wxForecastShown(w, n) && w.forecast && w.forecast.symbols) || {};
+    return SYMBOLS.filter(function (s) { return r[s[0]] || f[s[0]]; });
+  }
+
+  function wxSymbolRow(w, n, tag) {
+    var list = wxSymbols(w, n);
+    if (!list.length) return null;
+    var row = el(tag || "div", "wxs");
+    list.forEach(function (s) {
+      var c = el("span", "wxs-chip");
+      c.appendChild(icon("sym-" + s[0]));
+      c.appendChild(document.createTextNode(s[1]));
+      row.appendChild(c);
+    });
+    return row;
+  }
+
   // The card on a quiet day (approved mockup "v1.3 · Quiet-day weather"): the reading in
   // large type, any alert by name, the forecast tiles, and sunrise and sunset. The same
   // age rules as the line (D74, D75); tapping it opens the weather panel.
@@ -895,6 +924,8 @@
     }
     card.appendChild(row);
     if (!known) card.appendChild(wxUnknown());
+    var syms = wxSymbolRow(w, n, "span");
+    if (syms) card.appendChild(syms);
     var f = w.forecast || {};
     if (wxForecastShown(w, n)) {
       var tiles = el("span", "wxc-tiles");
@@ -990,6 +1021,7 @@
     }
     var known = wxAlertsKnown(w, n);
     var items = known ? (w.alerts.items || []) : [];
+    var symRow = wxSymbolRow(w, n);        // v1.4: under the reading
     // An alert goes first (D78, screen 5); otherwise the reading, then the alert status.
     if (items.length) {
       card.appendChild(wxAlertBox(items[0]));
@@ -999,8 +1031,10 @@
         }).join("; ")));
       }
       card.appendChild(wxNowBlock(w, n));
+      if (symRow) card.appendChild(symRow);
     } else {
       card.appendChild(wxNowBlock(w, n));
+      if (symRow) card.appendChild(symRow);
       if (known) {
         var ok = el("div", "wxp-none");
         ok.appendChild(icon("wx-check"));

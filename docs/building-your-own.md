@@ -29,7 +29,8 @@ for you and your agent is at the end of this page.
   town" tag and are reminded a few days earlier (5 to begin with). Optionally,
   a weather line at the bottom of Today opens a forecast panel with any
   weather alerts; on a day with nothing scheduled, a larger weather card with
-  sunrise and sunset fills Today (see "Weather (optional)" below).
+  sunrise and sunset, and simple Rain, Cold, Hot and Windy symbols, fills
+  Today (see "Weather (optional)" below).
 - **Simple actions on the touch screen:** add (with one-tap titles and its own
   large-key keyboard), move, delete, tick off reminders, and **Coming up · See
   all** for the next 30 days and beyond.

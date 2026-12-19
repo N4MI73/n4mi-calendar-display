@@ -382,6 +382,23 @@ Off unless configured: with none of the three weather variables set,
   weather panel, which on every day now has one line for the next sunrise or
   sunset.
 
+## Weather symbols (v1.4)
+
+- A reminder to dress for the weather or take an umbrella, and to look at the
+  forecast: grey chips with an icon and a word, on the quiet-day card and in
+  the weather panel (not on the one-line weather of a busy day).
+- **Rules** (constants at the top of `app/weather.py`): **Rain** when it is
+  raining now or the chance in the next 6 hours is 70% or more; **Cold** when
+  it feels like 40° or colder now, or the forecast period's high or low is 40°
+  or colder; **Hot** when it feels like 90° or warmer now, or today's high is
+  90° or more; **Windy** when the forecast wind reaches 20 mph or gusts 30 mph.
+- **Data:** `weather.now.symbols` (`rain`, `cold`, `hot`, from the reading)
+  and `weather.forecast.symbols` (`rain`, `cold`, `hot`, `windy`, from the
+  forecast), both additive. The page shows a reading's symbols only while the
+  reading is current, and a forecast's only while the forecast is shown, so
+  old data never drives a symbol. Snow and ice have no symbol (rare, and
+  visible from the window); NWS alerts still cover the serious cases.
+
 ## Quick titles and Recently deleted (editor)
 
 - **Quick titles** (Settings → Quick titles): the one-tap titles on the

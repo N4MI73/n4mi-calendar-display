@@ -51,6 +51,13 @@ FORECAST_MAX_HOURS = 6        # an older forecast is hidden
 FEELS_LIKE_DIFF = 3           # show feels-like only when it differs by this much (°F)
 RAIN_HOURS = 6                # "rain in the next 6 hours"
 
+# Weather symbols on the quiet-day card and in the panel (v1.4, CAL-017; Dan, 2026-12-19).
+SYMBOL_RAIN_PCT = 70          # Rain: raining now, or this chance or more in the next 6 hours
+SYMBOL_COLD_F = 40            # Cold: feels like this or colder now, or the period's high or low this or colder
+SYMBOL_HOT_F = 90             # Hot: feels like this or warmer now, or today's high this or more
+SYMBOL_WIND_MPH = 20          # Windy: forecast wind this or more ...
+SYMBOL_GUST_MPH = 30          # ... or gusts this or more
+
 MAX_TEXT = 400                # NWS and alert texts are trimmed to this length
 
 RED_LEVELS = ("critical", "warning")
@@ -214,6 +221,12 @@ def _gusts(period: dict) -> str | None:
         return _trim(g, 20)
     m = re.search(r"gusts? (?:as high as|up to|to) (\d+) mph", str(period.get("detailedForecast") or ""), re.I)
     return f"{m.group(1)} mph" if m else None
+
+
+def _mph(text) -> int | None:
+    """The highest number in an NWS wind text: "15 to 25 mph" -> 25; None if there is none."""
+    nums = [int(n) for n in re.findall(r"\d+", str(text or ""))]
+    return max(nums) if nums else None
 
 
 def _pop(period: dict) -> int | None:
@@ -399,6 +412,7 @@ class Weather:
         temp_i = int(round(temp))
         feels = t.get("feels_like_f")
         feels_i = int(round(feels)) if isinstance(feels, (int, float)) else None
+        felt = feels_i if feels_i is not None else temp_i     # for the symbols, before the 3° rule
         if feels_i is not None and abs(feels_i - temp_i) < FEELS_LIKE_DIFF:
             feels_i = None
         rain = RAIN_WORD.get(str(t.get("rain_rate_level") or ""))
@@ -413,6 +427,8 @@ class Weather:
             "icon": "rain" if rain else icon_for(sky, is_day),
             "measured": _local_text(measured),
             "measured_label": timeutil.fmt_time(_local(measured)),
+            # v1.4: symbols this reading calls for; the display shows them only while it is current.
+            "symbols": {"rain": bool(rain), "cold": felt <= SYMBOL_COLD_F, "hot": felt >= SYMBOL_HOT_F},
         }
 
     def _alerts_block(self, sentinel, s_ok, now) -> dict:
@@ -483,6 +499,8 @@ class Weather:
         wind = " ".join(x for x in (str(period.get("windDirection") or "").strip(),
                                     str(period.get("windSpeed") or "").strip()) if x)
         updated = _parse_iso((forecast or {}).get("updateTime")) or _parse_iso((forecast or {}).get("generatedAt")) or f_ok
+        temp_i = int(temp) if isinstance(temp, (int, float)) else None
+        wind_mph, gust_mph = _mph(period.get("windSpeed")), _mph(_gusts(period))
         return {
             "available": True,
             "period": _trim(period.get("name"), 40),          # NWS's own name: "This Afternoon", "Tonight"
@@ -495,6 +513,14 @@ class Weather:
             "gusts": _gusts(period),
             "updated": _local_text(updated),
             "updated_label": timeutil.fmt_time(_local(updated)),
+            # v1.4: symbols this forecast calls for; the display shows them only while it is shown.
+            "symbols": {
+                "rain": bool(rain) and rain["pct"] >= SYMBOL_RAIN_PCT,
+                "cold": temp_i is not None and temp_i <= SYMBOL_COLD_F,
+                "hot": temp_i is not None and day and temp_i >= SYMBOL_HOT_F,
+                "windy": (wind_mph is not None and wind_mph >= SYMBOL_WIND_MPH)
+                         or (gust_mph is not None and gust_mph >= SYMBOL_GUST_MPH),
+            },
         }
 
     def diagnostics(self) -> dict:
