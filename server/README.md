@@ -361,6 +361,27 @@ Off unless configured: with none of the three weather variables set,
   `diagnostics`: which variables are set (never their values), when each
   source last answered, and the last error ("timed out", "HTTP 503").
 
+## Quiet-day weather, sunrise and sunset (v1.3)
+
+- **Sunrise and sunset** are worked out on the server (`app/sun.py`, NOAA's
+  solar calculator equations) from `CAL_WEATHER_LATLON`; no internet and no
+  extra variable. Every day in `/api/v1/display` and `/api/v1/display/days`
+  carries `sun`: `{"sunrise", "sunrise_label", "sunset", "sunset_label"}`
+  (local `YYYY-MM-DDTHH:MM` and "7:16 AM"), or `null` when the location isn't
+  set. Because each day carries its own times, the saved copy stays right for
+  its whole window when the server can't be reached. Checked against
+  published tables to within a minute.
+- **On the shelf (v1.3.0):** on a day with nothing scheduled, the weather line
+  gives way to a larger card under "Nothing scheduled today": the reading in
+  large type, the top alert by name ("Severe Thunderstorm Warning until 3:15
+  PM"), the forecast tiles (high, or "Low tonight"; rain in the next 6 hours;
+  wind), and "Sunrise 7:16 AM · Sunset 5:24 PM", which becomes "Sunrise
+  tomorrow 7:17 AM" after sunset. The age and alert rules are the line's. If a
+  banner, the reminder strip or the amber bar leaves too little room, the card
+  tightens, then drops the tiles (still in the panel). Tapping it opens the
+  weather panel, which on every day now has one line for the next sunrise or
+  sunset.
+
 ## Quick titles and Recently deleted (editor)
 
 - **Quick titles** (Settings → Quick titles): the one-tap titles on the

@@ -227,7 +227,10 @@
     "wx-storm": ["M17.5 14H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 7.5a3.3 3.3 0 0 1-1.5 6.5z", "M13 14l-2.5 4h3L11 22"],
     "wx-snow": ["M17.5 14H8.5a4 4 0 1 1 1-7.9A5 5 0 0 1 19 7.5a3.3 3.3 0 0 1-1.5 6.5z", "M9 18h.01M13 18h.01M17 18h.01M11 21h.01M15 21h.01"],
     "wx-fog": ["M4 9h16", "M6 13h12", "M4 17h16"],
-    "wx-check": ["M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18", "M8 12.5l2.7 2.7L16 9.5"]
+    "wx-check": ["M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18", "M8 12.5l2.7 2.7L16 9.5"],
+    // v1.3: sunrise and sunset.
+    sunrise: ["M12 2v8", "M4.9 10.9l1.4 1.4", "M2 18h2", "M20 18h2", "M19.1 10.9l-1.4 1.4", "M22 22H2", "M8 6l4-4 4 4", "M16 18a4 4 0 0 0-8 0"],
+    sunset: ["M12 10V2", "M4.9 10.9l1.4 1.4", "M2 18h2", "M20 18h2", "M19.1 10.9l-1.4 1.4", "M22 22H2", "M16 6l-4 4-4-4", "M16 18a4 4 0 0 0-8 0"]
   };
 
   function icon(name) {
@@ -378,7 +381,8 @@
     }
 
     drawReminders(n);
-    drawWeather(n);
+    // v1.3 (CAL-018): on a quiet day the weather card in Today takes the line's place.
+    drawWeather(n, !today.events.length);
     if (ui && ui.mode === "weather") drawSheet();
     drawToday(n, today, list, current, b);
     drawComing(n, list, c);
@@ -527,6 +531,21 @@
         q.appendChild(el("div", "next", "Next: " + nx.ev.title + ", " + when + (nx.ev.time ? " " + nx.ev.time : "")));
       }
       box.appendChild(q);
+      var card = wxCard(n);
+      if (card) {
+        box.appendChild(card);
+        // Too tall (a banner, the reminder strip or the amber bar takes room): tighten the
+        // card first, then drop the forecast tiles, which the panel still shows. The reading,
+        // the sun times and "Forecast" always stay.
+        var over = function () { return card.scrollHeight > card.clientHeight + 1; };
+        if (over()) card.classList.add("compact");
+        var tiles = card.querySelector(".wxc-tiles");
+        if (over() && tiles) {
+          card.removeChild(tiles);
+          card.classList.remove("compact");          // room again without the tiles?
+          if (over()) card.classList.add("compact");
+        }
+      }
       return;
     }
 
@@ -789,11 +808,11 @@
     return u;
   }
 
-  function drawWeather(n) {
+  function drawWeather(n, quiet) {
     var line = $("wx-line");
     var w = wx();
     line.textContent = "";
-    if (!w) { line.hidden = true; return; }
+    if (!w || quiet) { line.hidden = true; return; }
     line.hidden = false;
     var known = wxAlertsKnown(w, n);
     var cur = wxReadingCurrent(w, n);
@@ -817,6 +836,90 @@
     // Too long for one line: feels-like goes first, then the sky word (D78).
     if (feels && line.scrollWidth > line.clientWidth + 1) line.removeChild(feels);
     if (word && line.scrollWidth > line.clientWidth + 1) line.removeChild(word);
+  }
+
+  // ------------------------------------------------ quiet-day weather (v1.3, CAL-018)
+
+  // Sunrise and sunset come with each day of the schedule (worked out on the server),
+  // so they stay right from the saved copy too. Null when the home location isn't set.
+  function sunOf(n, offset) {
+    var day = dayMap()[ymd(addDays(n, offset))];
+    return day && day.sun && day.sun.sunrise && day.sun.sunset ? day.sun : null;
+  }
+
+  // The next sunrise or sunset after `n`: { icon, label, time } or null.
+  function nextSun(n) {
+    var t = sunOf(n, 0);
+    if (t && n < parseLocal(t.sunrise)) return { icon: "sunrise", label: "Sunrise", time: t.sunrise_label };
+    if (t && n < parseLocal(t.sunset)) return { icon: "sunset", label: "Sunset", time: t.sunset_label };
+    var tm = sunOf(n, 1);
+    return tm ? { icon: "sunrise", label: "Sunrise tomorrow", time: tm.sunrise_label } : null;
+  }
+
+  function sunItem(name, label, time) {
+    var s = el("span", "sun");
+    s.appendChild(icon(name));
+    s.appendChild(el("span", "k", label));
+    s.appendChild(el("span", "v", time));
+    return s;
+  }
+
+  // The card on a quiet day (approved mockup "v1.3 · Quiet-day weather"): the reading in
+  // large type, any alert by name, the forecast tiles, and sunrise and sunset. The same
+  // age rules as the line (D74, D75); tapping it opens the weather panel.
+  function wxCard(n) {
+    var w = wx();
+    if (!w) return null;
+    var known = wxAlertsKnown(w, n), cur = wxReadingCurrent(w, n);
+    var items = known ? (w.alerts.items || []) : [];
+    var card = el("button", "wxc");
+    card.type = "button";
+    card.addEventListener("click", function () { openSheet({ mode: "weather" }); });
+    if (items.length) {
+      var a = items[0], ar = el("span", "wxc-alert");
+      ar.appendChild(wxAlertPill(a.color, a.word));
+      ar.appendChild(el("span", "ev", a.event + (a.until_label ? " until " + a.until_label : "")));
+      card.appendChild(ar);
+    }
+    var row = el("span", "wxc-now" + (cur ? "" : " off"));
+    if (cur) {
+      row.appendChild(wxIcon(w.now.icon));
+      row.appendChild(el("span", "temp", w.now.temp_f + "°"));
+      var words = el("span", "words");
+      if (w.now.word) words.appendChild(el("span", "word", w.now.word));
+      if (w.now.feels_f !== null && w.now.feels_f !== undefined) words.appendChild(el("span", "feels", "feels like " + w.now.feels_f + "°"));
+      row.appendChild(words);
+    } else {
+      row.appendChild(wxIcon("cloud", true));
+      row.appendChild(el("span", "word", "Weather not current"));
+    }
+    card.appendChild(row);
+    if (!known) card.appendChild(wxUnknown());
+    var f = w.forecast || {};
+    if (wxForecastShown(w, n)) {
+      var tiles = el("span", "wxc-tiles");
+      var hasT = f.temp_f !== null && f.temp_f !== undefined;
+      tiles.appendChild(wxTile(f.is_day === false ? "Low tonight" : (f.temp_label || "High"), hasT ? f.temp_f + "°" : "–"));
+      var rain = f.rain;
+      tiles.appendChild(wxTile("Rain, next 6 hours", rain ? rain.pct + "%" : "–", rain && rain.at ? "around " + rain.at : ""));
+      tiles.appendChild(wxTile("Wind", f.wind || "–", f.gusts ? "gusts to " + f.gusts : ""));
+      card.appendChild(tiles);
+    }
+    var sunRow = el("span", "wxc-sun");
+    var t = sunOf(n, 0);
+    if (t && n < parseLocal(t.sunset)) {
+      sunRow.appendChild(sunItem("sunrise", "Sunrise", t.sunrise_label));
+      sunRow.appendChild(sunItem("sunset", "Sunset", t.sunset_label));
+    } else {
+      var nx = nextSun(n);
+      if (nx) sunRow.appendChild(sunItem(nx.icon, nx.label, nx.time));
+    }
+    var go = el("span", "go", "Forecast");
+    go.appendChild(icon("right"));
+    sunRow.appendChild(go);
+    card.appendChild(sunRow);
+    card.setAttribute("aria-label", (items.length ? "Weather " + items[0].word.toLowerCase() : "Weather") + ": open the forecast");
+    return card;
   }
 
   // "This Afternoon" -> "This afternoon"; day names keep their capital.
@@ -863,6 +966,15 @@
     t.appendChild(el("div", "v", value));
     if (sub) t.appendChild(el("div", "s", sub));
     return t;
+  }
+
+  // v1.3: one line in the panel for whichever comes next, sunrise or sunset (Dan, 2026-12-19).
+  function wxpSun(card, n) {
+    var nx = nextSun(n);
+    if (!nx) return;
+    var row = el("div", "wxp-sun");
+    row.appendChild(sunItem(nx.icon, nx.label, nx.time));
+    card.appendChild(row);
   }
 
   function drawWeatherPanel() {
@@ -916,9 +1028,11 @@
       tiles.appendChild(wxTile("Rain, next 6 hours", rain ? rain.pct + "%" : "–", rain && rain.at ? "around " + rain.at : ""));
       tiles.appendChild(wxTile("Wind", f.wind || "–", f.gusts ? "gusts to " + f.gusts : ""));
       card.appendChild(tiles);
+      wxpSun(card, n);
       card.appendChild(el("div", "wxp-foot", "Forecast from the National Weather Service, updated " + f.updated_label));
     } else {
       card.appendChild(el("div", "wxp-nofc", "Forecast not available right now."));
+      wxpSun(card, n);
       if (f.last_updated) {
         card.appendChild(el("div", "wxp-foot", "Last forecast: " + clock(parseLocal(f.last_updated)) + ", too old to show"));
       }

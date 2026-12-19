@@ -28,7 +28,8 @@ for you and your agent is at the end of this page.
   goes fully dark; a touch wakes it. Events away from home carry an "Out of
   town" tag and are reminded a few days earlier (5 to begin with). Optionally,
   a weather line at the bottom of Today opens a forecast panel with any
-  weather alerts (see "Weather (optional)" below).
+  weather alerts; on a day with nothing scheduled, a larger weather card with
+  sunrise and sunset fills Today (see "Weather (optional)" below).
 - **Simple actions on the touch screen:** add (with one-tap titles and its own
   large-key keyboard), move, delete, tick off reminders, and **Coming up · See
   all** for the next 30 days and beyond.
@@ -160,7 +161,8 @@ reading and the weather alerts come from a
 [Weather Sentinel](https://github.com/N4MI73/n4mi-weather-sentinel) server
 with a Tempest weather station, set as `CAL_WEATHER_SENTINEL_URL`. Without
 one, the line shows the forecast only and says it can't check alerts. With
-none of the three set, there is no weather line at all. After a restart,
+none of the three set, there is no weather line at all. Sunrise and sunset
+are worked out from `CAL_WEATHER_LATLON`, with no internet needed. After a restart,
 `http://SERVER-ADDRESS:8087/api/v1/weather` shows whether each source is
 answering.
 

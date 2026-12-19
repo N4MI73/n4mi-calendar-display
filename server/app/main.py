@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import db, display, google_links, health, holidays, ical_import, importer, recurrence, store, timeutil, weather
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 BASE_DIR = Path(__file__).parent
 
 
@@ -167,6 +167,13 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except ValueError:
             return None
 
+    def _home() -> tuple[float, float] | None:
+        """Home latitude and longitude from the weather settings, for sunrise and sunset (v1.3)."""
+        w = getattr(app.state, "weather", None)
+        cfg = getattr(w, "cfg", None) or {}
+        lat, lon = cfg.get("lat"), cfg.get("lon")
+        return (lat, lon) if lat is not None and lon is not None else None
+
     def _unsupported(version: int) -> JSONResponse:
         return _api_error(404, "unsupported_api_version", supported=[display.API_VERSION])
 
@@ -185,7 +192,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
             return _api_error(400, "bad_now", hint="Use now=YYYY-MM-DDTHH:MM")
         c = conn()
         try:
-            data = display.build(c, moment)
+            data = display.build(c, moment, location=_home())
             real = _now_seconds()
             if now is None and not client:   # the real shelf: not a test clock, not another client
                 health.mark_display_seen(c, real)
@@ -224,7 +231,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
             return _api_error(400, "bad_request", hint="Use from=YYYY-MM-DD&days=N")
         c = conn()
         try:
-            data = display.days_range(c, moment, first, count)
+            data = display.days_range(c, moment, first, count, location=_home())
         except ValueError as exc:
             return _api_error(400, str(exc), hint=f"from must be today to {display.PANEL_LIMIT_DAYS} days ahead; "
                                                   f"days 1 to {display.PANEL_MAX_DAYS}")

@@ -21,7 +21,7 @@ import math
 import sqlite3
 from datetime import date, datetime, time, timedelta
 
-from . import holidays, recurrence, store, timeutil
+from . import holidays, recurrence, store, sun, timeutil
 
 API_VERSION = 1
 CACHE_EXTRA_DAYS = 7
@@ -104,11 +104,16 @@ def _day_json(d: date) -> dict:
         "day": d.day,
         "events": [],
         "holidays": [],      # Phase 5b (D59): names of the holidays on this day, if shown
+        "sun": None,         # v1.3 (CAL-018): sunrise and sunset, when the home location is set
     }
 
 
-def _fill_days(conn: sqlite3.Connection, cfg: dict, first: date, last: date, carry_in: bool = True) -> dict:
+def _fill_days(conn: sqlite3.Connection, cfg: dict, first: date, last: date, carry_in: bool = True,
+               location: tuple[float, float] | None = None) -> dict:
     """Days `first`..`last` (inclusive) with their events and holidays, keyed by date.
+
+    `location`: (latitude, longitude) of home, from the weather settings; each day
+    then carries its sunrise and sunset (v1.3).
 
     `carry_in`: list events that began before `first` and are still on (the main
     schedule, whose first day is today). The Coming up panel leaves them out:
@@ -144,6 +149,9 @@ def _fill_days(conn: sqlite3.Connection, cfg: dict, first: date, last: date, car
 
     for hd, names in holidays.between(first, last, holidays.chosen(cfg)).items():
         days[hd]["holidays"] = names
+    if location is not None:
+        for d, entry in days.items():
+            entry["sun"] = sun.times(d, location[0], location[1])
     return days
 
 
@@ -153,7 +161,8 @@ PANEL_LIMIT_DAYS = 365      # the furthest day offered: today + this
 PANEL_MAX_DAYS = 366        # most days in one request (a reload after a change asks for all loaded so far)
 
 
-def days_range(conn: sqlite3.Connection, now: datetime, first: date, count: int) -> dict:
+def days_range(conn: sqlite3.Connection, now: datetime, first: date, count: int,
+               location: tuple[float, float] | None = None) -> dict:
     """Days from `first` for `count` days, clipped to the 12-month limit.
 
     Raises ValueError for a start before today or past the limit, or a bad count.
@@ -166,7 +175,7 @@ def days_range(conn: sqlite3.Connection, now: datetime, first: date, count: int)
         raise ValueError("bad_from")
     last = min(first + timedelta(days=count - 1), limit)
     cfg = store.get_config(conn)
-    days = _fill_days(conn, cfg, first, last, carry_in=False)
+    days = _fill_days(conn, cfg, first, last, carry_in=False, location=location)
     return {
         "ok": True,
         "api": API_VERSION,
@@ -179,13 +188,13 @@ def days_range(conn: sqlite3.Connection, now: datetime, first: date, count: int)
     }
 
 
-def build(conn: sqlite3.Connection, now: datetime) -> dict:
-    """The display payload for local time `now`."""
+def build(conn: sqlite3.Connection, now: datetime, location: tuple[float, float] | None = None) -> dict:
+    """The display payload for local time `now`. `location`: see _fill_days."""
     cfg = store.get_config(conn)
     upcoming = _int(cfg["upcoming_days"], 14)
     today = now.date()
     last = today + timedelta(days=upcoming + CACHE_EXTRA_DAYS)
-    days = _fill_days(conn, cfg, today, last)
+    days = _fill_days(conn, cfg, today, last, location=location)
 
     reminders = [
         {"id": r["id"], "text": r["text"], "carry_over": bool(r["carry_over"]), "due": r["due_occ"]}

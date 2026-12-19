@@ -376,7 +376,7 @@ class DisplayPageTests(unittest.TestCase):
                       "No weather alerts right now", "Weather not current", 'mode: "weather"'):
             self.assertIn(piece, js)
         # Weather is drawn before Today, so Today measures the space that is left.
-        self.assertLess(js.index("drawWeather(n);"), js.index("drawToday(n, today, list, current, b);"))
+        self.assertLess(js.index("drawWeather(n, "), js.index("drawToday(n, today, list, current, b);"))
 
     def test_alert_colours_come_with_words(self):
         css = self.client.get("/static/display.css").text
