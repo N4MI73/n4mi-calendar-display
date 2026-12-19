@@ -11,6 +11,9 @@ you start an import.
 
 *All names and events in these pictures are made up.*
 
+Once it's running, the [user guide](user-guide.md) covers everyday use of the
+shelf and the editor.
+
 ## Offered as is
 
 This was built for one household (mine) and is shared as is, with no support
