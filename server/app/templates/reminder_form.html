@@ -26,9 +26,9 @@
   </div>
   <p class="hint">Leave “Shows from” blank to show it when night mode ends ({{ dark_end_label }}).</p>
 
-  {{ repeat_fields(form, errors, start_label='date') }}
+  {{ repeat_fields(form, errors, start_label='date', allow_after_done=True) }}
 
-  <fieldset class="field">
+  <fieldset class="field" id="carry">
     <legend>If nobody does it that day</legend>
     <label class="choice"><input type="radio" name="carry_over" value="0" {% if not form.carry_over %}checked{% endif %}> Take it off the display at the end of the day</label>
     <label class="choice"><input type="radio" name="carry_over" value="1" {% if form.carry_over %}checked{% endif %}> Keep showing it until someone taps “I did it”</label>

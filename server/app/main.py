@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import db, display, google_links, health, holidays, ical_import, importer, recurrence, store, timeutil, weather
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 BASE_DIR = Path(__file__).parent
 
 
@@ -713,6 +713,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
             appear_time=f.get("appear_time", ""),
             carry_over=f.get("carry_over") == "1",
             active=f.get("paused") != "1",
+            after_days=f.get("after_days", ""),
             **_repeat_from_form(f, default="weekly"),
         )
 

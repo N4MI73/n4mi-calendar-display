@@ -204,6 +204,8 @@ h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
 /* Reminder lead time: number + unit (Phase 3, D43). */
 .lead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .lead input.minutes { margin: 0; }
+.after-days { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; font-weight: 400; }
+.after-days input[type="number"] { width: 6rem; flex: 0 0 auto; margin: 0; }
 select.unit { width: auto; min-height: 44px; }
 
 /* Phase 4: events added from the shelf display (D52). */

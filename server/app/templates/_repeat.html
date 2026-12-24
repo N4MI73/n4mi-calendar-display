@@ -1,6 +1,6 @@
 {# Repeat-pattern fields, shared by the event form and the reminder form.
    `form` has repeat, interval, weekdays, ordinals, nth_weekday, until, custom_rrule. #}
-{% macro repeat_fields(form, errors, allow_none=True, start_label='start date') %}
+{% macro repeat_fields(form, errors, allow_none=True, start_label='start date', allow_after_done=False) %}
 {% set wd = [('MO','Mon'),('TU','Tue'),('WE','Wed'),('TH','Thu'),('FR','Fri'),('SA','Sat'),('SU','Sun')] %}
 {% set wd_full = [('MO','Monday'),('TU','Tuesday'),('WE','Wednesday'),('TH','Thursday'),('FR','Friday'),('SA','Saturday'),('SU','Sunday')] %}
 <fieldset class="field repeat {% if errors.repeat or errors.until %}has-error{% endif %}">
@@ -11,6 +11,7 @@
     <option value="monthly_nth" {% if form.repeat == 'monthly_nth' %}selected{% endif %}>Monthly, by weekday (1st Tue…)</option>
     <option value="monthly_date" {% if form.repeat == 'monthly_date' %}selected{% endif %}>Monthly, by date</option>
     <option value="yearly" {% if form.repeat == 'yearly' %}selected{% endif %}>Yearly</option>
+    {% if allow_after_done %}<option value="after_done" {% if form.repeat == 'after_done' %}selected{% endif %}>A number of days after it's done</option>{% endif %}
     {% if form.repeat == 'custom' %}<option value="custom" selected>Keep the pattern set elsewhere</option>{% endif %}
   </select>
   <input type="hidden" name="custom_rrule" value="{{ form.custom_rrule }}">
@@ -46,6 +47,13 @@
   <p class="repeat-part hint" data-for="yearly">On the same date as the {{ start_label }}, every year.</p>
   {% if form.repeat == 'custom' %}<p class="repeat-part hint" data-for="custom">This pattern came from elsewhere and is kept as it is. Choose another option to replace it.</p>{% endif %}
 
+  {% if allow_after_done %}
+  <div class="repeat-part" data-for="after_done">
+    <label class="after-days"><input name="after_days" type="number" inputmode="numeric" min="1" max="730" value="{{ form.after_days }}"> days after someone taps “I did it”</label>
+    <p class="hint">Stays on the display until it's done, then starts counting again. If it's done late, the next one moves with it.</p>
+  </div>
+  {% endif %}
+
   <div class="repeat-part" data-for="repeating">
     <label for="until">Last date <span class="opt">(optional)</span></label>
     <input id="until" name="until" type="date" value="{{ form.until }}">
@@ -61,8 +69,11 @@
   function sync() {
     document.querySelectorAll('.repeat-part').forEach(function (el) {
       var f = el.getAttribute('data-for');
-      el.hidden = !(f === sel.value || (f === 'repeating' && sel.value !== 'none'));
+      el.hidden = !(f === sel.value || (f === 'repeating' && sel.value !== 'none' && sel.value !== 'after_done'));
     });
+    // Counted from when it's done: it always stays until done, so there's nothing to choose.
+    var carry = document.getElementById('carry');
+    if (carry) carry.hidden = sel.value === 'after_done';
   }
   sel.addEventListener('change', sync);
   sync();

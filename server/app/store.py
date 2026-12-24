@@ -25,6 +25,7 @@ MAX_REMINDER = MAX_REMINDER_DAYS * 24 * 60  # 30 days, in minutes
 # Reminder lead times are entered as a number and a unit, and stored as minutes (D43).
 UNITS = {"minutes": 1, "hours": 60, "days": 1440}
 MAX_REMINDER_TEXT = 80
+MAX_AFTER_DAYS = 730             # "days after it's done" (v1.5)
 
 # Default settings, used if a key is somehow missing from the config table.
 DEFAULT_CONFIG = {
@@ -944,6 +945,7 @@ class ReminderInput:
     nth_weekday: str = ""
     until: str = ""
     custom_rrule: str = ""
+    after_days: str = ""       # repeat == "after_done": days after it was last done (v1.5)
 
     def pattern(self) -> recurrence.Pattern:
         return recurrence.Pattern(
@@ -951,6 +953,17 @@ class ReminderInput:
             ordinals=list(self.ordinals), nth_weekday=self.nth_weekday, until=self.until,
             custom_rrule=self.custom_rrule,
         )
+
+
+def _parse_after_days(value: str | None, errors: dict[str, str]) -> int | None:
+    try:
+        days = int(_clean(value))
+    except ValueError:
+        days = 0
+    if not 1 <= days <= MAX_AFTER_DAYS:
+        errors["repeat"] = f"Enter a whole number of days, from 1 to {MAX_AFTER_DAYS}."
+        return None
+    return days
 
 
 def save_reminder(conn: sqlite3.Connection, data: ReminderInput, reminder_id: int | None = None) -> int:
@@ -965,30 +978,35 @@ def save_reminder(conn: sqlite3.Connection, data: ReminderInput, reminder_id: in
     except ValueError:
         start_d = None
         errors["start_date"] = "Enter the first date."
+    after_days = None
     appear = _clean(data.appear_time)
     if appear and not TIME_RE.match(appear):
         errors["appear_time"] = "Enter a time such as 07:00, or leave it blank."
     if data.repeat == "none":
         # A one-time reminder (D47): shows on its date, gone for good once done.
         rule, until = (recurrence.ONCE, None) if start_d else (None, None)
+    elif data.repeat == "after_done":
+        # Counted from when it was done (v1.5): the rule text is only a placeholder.
+        after_days = _parse_after_days(data.after_days, errors)
+        rule, until = "FREQ=DAILY", None
     else:
         rule, until = _validate_repeat(data.pattern(), start_d, errors)
     if errors:
         raise ValidationError(errors)
     now = _now_text()
     values = (text, rule, start_d.strftime(timeutil.DATE_FMT), until, appear or None,
-              1 if data.carry_over else 0, 1 if data.active else 0)
+              1 if data.carry_over or after_days else 0, 1 if data.active else 0, after_days)
     if reminder_id is None:
         cur = conn.execute(
             "INSERT INTO household_reminders (text, rrule, start_date, recurrence_end, appear_time, carry_over,"
-            " active, created, updated) VALUES (?,?,?,?,?,?,?,?,?)",
+            " active, after_done_days, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?)",
             values + (now, now),
         )
         conn.commit()
         return cur.lastrowid
     conn.execute(
         "UPDATE household_reminders SET text=?, rrule=?, start_date=?, recurrence_end=?, appear_time=?,"
-        " carry_over=?, active=?, updated=? WHERE id=?",
+        " carry_over=?, active=?, after_done_days=?, updated=? WHERE id=?",
         values + (now, reminder_id),
     )
     conn.commit()
@@ -1007,16 +1025,44 @@ def delete_reminder(conn: sqlite3.Connection, reminder_id: int) -> None:
 
 def reminder_to_input(rem: dict) -> ReminderInput:
     start = timeutil.parse_date(rem["start_date"])
+    after = rem["after_done_days"]
+    fields = _pattern_fields(recurrence.pattern_from_rrule(
+        None if after else rem["rrule"], rem["recurrence_end"], start))
+    if after:
+        fields["repeat"] = "after_done"
     return ReminderInput(
         text=rem["text"], start_date=rem["start_date"], appear_time=rem["appear_time"] or "",
         carry_over=bool(rem["carry_over"]), active=bool(rem["active"]),
-        **_pattern_fields(recurrence.pattern_from_rrule(rem["rrule"], rem["recurrence_end"], start)),
+        after_days=str(after) if after else "", **fields,
     )
 
 
 def _reminder_dtstart(rem: dict, dark_end: str) -> datetime:
     t = timeutil.parse_time(rem["appear_time"] or dark_end)
     return datetime.combine(timeutil.parse_date(rem["start_date"]), t)
+
+
+def _after_done_status(rem: dict, now: datetime, dark_end: str) -> dict:
+    """reminder_status for a reminder counted from when it was done (v1.5, CAL-013).
+
+    Due on the first date, then after_done_days after the day it was ticked. Only
+    a tick moves it on, so it never expires or stacks. Setting a first date later
+    than the last tick makes that date the next one.
+    """
+    days = rem["after_done_days"]
+    appears = timeutil.parse_time(rem["appear_time"] or dark_end)
+    due = timeutil.parse_date(rem["start_date"])
+    if rem["last_done_at"]:
+        done = datetime.strptime(rem["last_done_at"], timeutil.DT_FMT).date()
+        if done >= due:
+            due = done + timedelta(days=days)
+    due_at = datetime.combine(due, appears)
+    showing = bool(rem["active"]) and due_at <= now
+    return dict(
+        rem, showing=showing, due_occ=due.strftime(timeutil.DATE_FMT) if showing else None,
+        next_at=None if showing else due_at, once=False, appears=timeutil.fmt_time(due_at),
+        description="The day after it's done" if days == 1 else f"{days} days after it's done",
+    )
 
 
 def reminder_status(rem: dict, now: datetime, dark_end: str) -> dict:
@@ -1027,6 +1073,8 @@ def reminder_status(rem: dict, now: datetime, dark_end: str) -> dict:
     occurrence is today. Only one item ever shows per reminder, so occurrences
     never stack.
     """
+    if rem["after_done_days"]:
+        return _after_done_status(rem, now, dark_end)
     status = dict(rem, showing=False, due_occ=None, next_at=None, once=rem["rrule"] == recurrence.ONCE)
     status["description"] = recurrence.describe(
         rem["rrule"], timeutil.parse_date(rem["start_date"]), rem["recurrence_end"]

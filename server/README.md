@@ -110,6 +110,12 @@ pulls a finished image (`pull_policy: always`).
   "Undo" restores the previous state. A reminder can also be one-off ("Doesn't
   repeat", stored as a one-date rule): it shows on its date and is finished
   for good once someone taps "I did it".
+- A household reminder can instead be counted **from when it was done** (v1.5):
+  `after_done_days` holds the number of days (1 to 730). It shows from its
+  first date until someone taps "I did it", then again that many days after the
+  day of the tap. It always carries over, since without a tick there is no day
+  to count from. Changing the first date to one after the last tick sets the
+  next date by hand. Not offered for events.
 
 - A repeating event can be changed or deleted for **just one date**, **from a
   date on** (the series ends the day before and a new series starts on that

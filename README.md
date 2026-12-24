@@ -76,10 +76,11 @@ import.
 ## Status and versions
 
 In daily use by one household since late October 2026. Current version:
-**1.4** (December 2026).
+**1.5** (December 2026).
 
 | Version | Date | What it added |
 | --- | --- | --- |
+| 1.5 | Dec 2026 | Household reminders counted from when they were last done |
 | 1.4 | Dec 2026 | Weather symbols (Rain, Cold, Hot, Windy) on the quiet-day card and in the weather panel |
 | 1.3 | Dec 2026 | Quiet-day weather card with sunrise and sunset; the next sunrise or sunset in the weather panel |
 | 1.2 | Dec 2026 | Weather line and forecast panel with National Weather Service alerts; a `client=` option for other read-only displays (1.2.1) |

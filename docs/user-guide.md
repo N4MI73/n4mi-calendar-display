@@ -137,6 +137,8 @@ The Events list shows the coming year by day. **Show the last 60 days** looks ba
 - take it off the display at the end of the day (for example, the garbage cans), or
 - keep showing it until someone taps "I did it" (for example, a filter change). It never shows twice.
 
+For a job that should be counted from the last time it was done, choose **A number of days after it's done** under **Repeats** and enter the days, such as 90 for a water filter. It stays on the shelf until someone taps "I did it", then comes back that many days later. If it's done late, the next one moves with it. If it was done early, before it showed, set the first date to the day it should next appear.
+
 ### People and categories
 
 - **People:** names and colours. Anyone can be added at any time, such as a visiting relative. Someone can't be removed while events use them; the page says how many.

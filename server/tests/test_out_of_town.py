@@ -119,7 +119,7 @@ class TestMigration0008(unittest.TestCase):
                          " VALUES ('Dentist', '2026-12-01T14:30', '2026-12-01T15:30', 1, 'x', 'x')")
             conn.commit()
             conn.close()
-            self.assertEqual(db.migrate(path), [8])
+            self.assertEqual(db.migrate(path), [8, 9])
             self.assertEqual(len(list(Path(tmp).glob("calendar.db.pre-v7-*.bak"))), 1)
             c = db.connect(path)
             self.assertEqual(c.execute("SELECT title, out_of_town FROM events").fetchone()[:], ("Dentist", 0))
